@@ -37,6 +37,12 @@ $functions = [
         'type'        => 'read',
         'ajax'        => true,
     ],
+    'mod_bookit_get_examcourse_template_options' => [
+        'classname'   => 'mod_bookit\external\get_examcourse_template_options',
+        'description' => 'Returns the exam course templates offered for a faculty and term in the booking form.',
+        'type'        => 'read',
+        'ajax'        => true,
+    ],
     'mod_bookit_get_calendar_events' => [
         'classname'   => 'mod_bookit\external\get_calendar_events',
         'description' => 'Returns governed calendar and export read-model events.',
@@ -64,6 +70,12 @@ $functions = [
     'mod_bookit_toggle_event_checklist_item' => [
         'classname'   => 'mod_bookit\external\toggle_event_checklist_item',
         'description' => 'Toggles the done state of a master checklist item for an event.',
+        'type'        => 'write',
+        'ajax'        => true,
+    ],
+    'mod_bookit_toggle_room_active' => [
+        'classname'   => 'mod_bookit\external\toggle_room_active',
+        'description' => 'Toggles the active flag of a room from the rooms admin list.',
         'type'        => 'write',
         'ajax'        => true,
     ],

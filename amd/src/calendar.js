@@ -21,6 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import $ from 'jquery';
 import {getString} from 'core/str';
 import Ajax from 'core/ajax';
 import ModalForm from 'core_form/modalform';
@@ -74,14 +75,20 @@ export async function init(cmid, readconfig, capabilities, lang, config) {
     const weekOverlap = overlapFor('week');
     window.console.log('[bookit] overlap', {config, dayOverlap, weekOverlap});
 
+    // Room overview link and shortname preview (injected by PHP when there are active rooms).
+    const roomOverview = (window.M && M.cfg && M.cfg.bookit_roomoverview) ? M.cfg.bookit_roomoverview : null;
+
     // Define toolbarbuttons.
     let toolbarbuttons = 'prev,next today';
     if (capabilities.addevent) {
         toolbarbuttons = 'prev,next today addButton';
     }
+    if (roomOverview) {
+        toolbarbuttons += ' roomOverviewButton';
+    }
 
     // String variables
-    await prefetchStrings('mod_bookit', ['calendar_addbooking', 'calendar_editevent', 'calendar_eventlist']);
+    await prefetchStrings('mod_bookit', ['calendar_addbooking', 'calendar_editevent', 'calendar_eventlist', 'room_overview']);
     await prefetchStrings('calendar', ['day']);
     const strRequestBooking = await getString('calendar_addbooking', 'mod_bookit');
     const editevent = await getString('calendar_editevent', 'mod_bookit');
@@ -91,6 +98,26 @@ export async function init(cmid, readconfig, capabilities, lang, config) {
     const strDay = await getString('day', 'calendar');
     const strList = await getString('calendar_eventlist', 'bookit');
     const strCollapse = await getString('calendar_collapsegroups', 'mod_bookit');
+    const strRoomOverview = await getString('room_overview', 'mod_bookit');
+
+    // The toolbar is re-rendered by the calendar, so the shortname preview is attached to
+    // whichever room overview button currently exists.
+    const initRoomOverviewPreview = () => {
+        if (!roomOverview || !roomOverview.previewhtml) {
+            return;
+        }
+        const buttons = $('#ec .ec-roomOverviewButton').not('[data-bookit-preview]');
+        if (!buttons.length || typeof buttons.popover !== 'function') {
+            return;
+        }
+        buttons.attr('data-bookit-preview', '1').popover({
+            content: roomOverview.previewhtml,
+            html: true,
+            container: 'body',
+            placement: 'bottom',
+            trigger: 'hover focus'
+        });
+    };
 
     // Layout per view: horizontal = time-grid (side by side), vertical = day-grid
     // (stacked per day). Month has no horizontal variant -> always dayGridMonth.
@@ -557,6 +584,11 @@ export async function init(cmid, readconfig, capabilities, lang, config) {
             }
             ec.classList.toggle('bookit-separated', separated);
             currentSummaryMode = summaryModeFor(type);
+            window.setTimeout(initRoomOverviewPreview, 0);
+        },
+
+        datesSet: function() {
+            window.setTimeout(initRoomOverviewPreview, 0);
         },
 
         nowIndicator: true,
@@ -606,6 +638,14 @@ export async function init(cmid, readconfig, capabilities, lang, config) {
                 click: function() {
                     if (window.bookitCalendar) {
                         window.bookitCalendar.refetchEvents();
+                    }
+                }
+            },
+            roomOverviewButton: {
+                text: strRoomOverview,
+                click: function() {
+                    if (roomOverview) {
+                        window.location.href = roomOverview.url;
                     }
                 }
             },
@@ -760,6 +800,7 @@ export async function init(cmid, readconfig, capabilities, lang, config) {
     });
 
     window.bookitCalendar = calendar;
+    initRoomOverviewPreview();
 
     /* Expose update for the filter form (called from view.php) */
     window.bookitCalendarUpdate = function(paramObj = {}) {

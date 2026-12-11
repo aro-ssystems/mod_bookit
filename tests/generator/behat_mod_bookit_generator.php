@@ -48,6 +48,18 @@ class behat_mod_bookit_generator extends behat_generator_base {
                     'datagenerator' => 'blocker',
                     'required' => ['startdate', 'enddate'],
                 ],
+                'checklist_categories' => [
+                    'datagenerator' => 'checklist_category',
+                    'required' => ['name'],
+                ],
+                'checklist_items' => [
+                    'datagenerator' => 'checklist_item',
+                    'required' => ['title', 'category'],
+                ],
+                'event_checklist_states' => [
+                    'datagenerator' => 'event_checklist_state',
+                    'required' => ['event', 'item', 'username'],
+                ],
                 'institutions' => [
                     'datagenerator' => 'institution',
                     'required' => ['name'],
@@ -59,6 +71,10 @@ class behat_mod_bookit_generator extends behat_generator_base {
                 'resources' => [
                     'datagenerator' => 'resource',
                     'required' => ['name', 'category_name'],
+                ],
+                'event_resources' => [
+                    'datagenerator' => 'event_resource',
+                    'required' => ['event_name', 'resource_name'],
                 ],
         ];
     }

@@ -78,6 +78,40 @@ if ($hassiteconfig) {
         0
     ));
 
+    $settings->add(new admin_setting_heading(
+        'mod_bookit_resourcestatus_notifications_heading',
+        get_string('resourcestatus_notifications_heading', 'mod_bookit'),
+        get_string('resourcestatus_notifications_desc', 'mod_bookit')
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_bookit/' . install_helper::CONFIG_RESOURCESTATUS_NOTIFICATIONS_ENABLED,
+        get_string('resourcestatus_notifications_enabled', 'mod_bookit'),
+        get_string('resourcestatus_notifications_enabled_desc', 'mod_bookit'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_bookit/' . install_helper::CONFIG_RESOURCESTATUS_NOTIFY_BOOKINGPERSON,
+        get_string('resourcestatus_notify_bookingperson', 'mod_bookit'),
+        get_string('resourcestatus_notify_bookingperson_desc', 'mod_bookit'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_bookit/' . install_helper::CONFIG_RESOURCESTATUS_NOTIFY_PERSONINCHARGE,
+        get_string('resourcestatus_notify_personincharge', 'mod_bookit'),
+        get_string('resourcestatus_notify_personincharge_desc', 'mod_bookit'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_bookit/' . install_helper::CONFIG_RESOURCESTATUS_NOTIFY_OTHEREXAMINERS,
+        get_string('resourcestatus_notify_otherexaminers', 'mod_bookit'),
+        get_string('resourcestatus_notify_otherexaminers_desc', 'mod_bookit'),
+        0
+    ));
+
     $installhelperfinished = (int)get_config('mod_bookit', 'installhelperfinished');
     $installhelperstatus = optional_param('installhelperstatus', '', PARAM_ALPHAEXT);
     $rolesimported = optional_param('rolesimported', 0, PARAM_INT);
@@ -86,6 +120,42 @@ if ($hassiteconfig) {
     $baselineverified = optional_param('baselineverified', 0, PARAM_INT);
     $installhelpererrors = optional_param('installhelpererrors', 0, PARAM_INT);
     $installhelperdetails = trim((string)optional_param('installhelperdetails', '', PARAM_TEXT));
+
+    $settings->add(new admin_setting_heading(
+        'mod_bookit_examcourse_heading',
+        get_string('examcourse_heading', 'mod_bookit'),
+        get_string('examcourse_heading_desc', 'mod_bookit')
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_bookit/' . install_helper::CONFIG_EXAMCOURSE_AUTOCREATE_ENABLED,
+        get_string('examcourse_autocreate_enabled', 'mod_bookit'),
+        get_string('examcourse_autocreate_enabled_desc', 'mod_bookit'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_bookit/' . install_helper::CONFIG_EXAMCOURSE_INCLUDE_TEACHER_COURSES,
+        get_string('examcourse_include_teacher_courses', 'mod_bookit'),
+        get_string('examcourse_include_teacher_courses_desc', 'mod_bookit'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'mod_bookit/' . install_helper::CONFIG_EXAMCOURSE_TEMPLATE_CATEGORYID,
+        get_string('examcourse_template_categoryid', 'mod_bookit'),
+        get_string('examcourse_template_categoryid_desc', 'mod_bookit'),
+        0,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'mod_bookit/' . install_helper::CONFIG_EXAMCOURSE_TARGET_CATEGORYID,
+        get_string('examcourse_target_categoryid', 'mod_bookit'),
+        get_string('examcourse_target_categoryid_desc', 'mod_bookit'),
+        0,
+        PARAM_INT
+    ));
 
     $settings->add(new admin_setting_heading(
         'mod_bookit_installation_heading',

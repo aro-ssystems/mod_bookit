@@ -268,6 +268,11 @@
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
 
+.mod-bookit-status-note-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 .mod-bookit-status-row-open td:first-child {
     box-shadow: inset 4px 0 0 #ffe08a;
 }
@@ -332,8 +337,9 @@
     color: #842029;
 }
 
-/* Highlighting the "Request booking" button */
-.ec-button:not(:disabled).ec-addButton {
+/* Highlighting the "Request booking" and "Room overview" buttons */
+.ec-button:not(:disabled).ec-addButton,
+.ec-button:not(:disabled).ec-roomOverviewButton {
     background-color: var(--primary);
     color: var(--ec-event-text-color);
 }
@@ -500,6 +506,15 @@
 }
 
 
+/* Overdue checklist items in the event checklist. */
+.mod-bookit-checklist-item-overdue .mod-bookit-checklist-overdue-emoji {
+    margin-right: 0.15rem;
+}
+
+.mod-bookit-checklist-item-overdue label {
+    color: #a94442;
+}
+
 /* Request Workspace navigation badges (Spec 068). */
 .bookit-nav-badge {
     display: inline-block;
@@ -521,6 +536,37 @@
 .bookit-nav-badge--inprogress {
     background-color: #fff3cd;
     color: #664d03;
+}
+
+/* Booking-facing room legend above calendar. */
+.mod_bookit-view-calendar_view .bookit-room-legend {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-bottom: 0.75rem;
+}
+
+.mod_bookit-view-calendar_view .bookit-room-legend-buttons {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.mod_bookit-view-calendar_view .bookit-room-legend-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.mod_bookit-view-room_overview .bookit-room-overview-table {
+    margin-top: 0.5rem;
 }
 
 /* ===========================================================================
