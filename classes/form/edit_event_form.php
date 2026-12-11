@@ -38,6 +38,7 @@ use mod_bookit\local\entity\resource\bookit_resource_status;
 use mod_bookit\local\examiner_pool_resolver;
 use mod_bookit\local\manager\event_access_manager;
 use mod_bookit\local\manager\event_manager;
+use mod_bookit\local\manager\examcourse_manager;
 use mod_bookit\local\manager\resource_manager;
 use mod_bookit\local\persistent\institution;
 use mod_bookit\local\persistent\room;
@@ -66,6 +67,9 @@ class edit_event_form extends dynamic_form {
 
     /** @var bool Whether the editable-resources section marker was added to the form. */
     private bool $resourcessectionmarkeradded = false;
+
+    /** @var array|null Arguments for reloading the exam course templates, null when the list cannot change. */
+    private ?array $templaterefreshargs = null;
 
     /**
      * Define the form
@@ -420,6 +424,62 @@ class edit_event_form extends dynamic_form {
             $mform->setType('otherexaminers', PARAM_TEXT);
         }
 
+        // Exam course template selection (WP-5): driven by resources + autocreate + options.
+        // A new booking starts with the faculty and term the form preselects, so the first list fits them.
+        $facultyfieldenabled = $this->is_optional_field_enabled($config, 'institutionid');
+        $termfieldenabled = $this->is_optional_field_enabled($config, 'semester');
+        $startsemester = event_manager::get_current_semester();
+        $templatedefaults = [
+            'institutionid' => $facultyfieldenabled ? (int)array_key_first($institutionoptions) : 0,
+            'semester' => $termfieldenabled && array_key_exists($startsemester, $semesters) ? $startsemester : 0,
+        ];
+        $eventforoptions = $this->get_event_for_template_options($existingevent, $caneditevent, $templatedefaults);
+        $canselectexamtemplate = event_access_manager::can_select_examcourse_template($context, (int)$USER->id);
+        $showexamtemplate = examcourse_manager::should_show_template_field($eventforoptions);
+        // The list can change while the form is open only when faculty or term are form fields.
+        $refreshtemplates = examcourse_manager::is_template_field_enabled()
+            && $canselectexamtemplate && $caneditevent
+            && ($facultyfieldenabled || $termfieldenabled);
+        if ($showexamtemplate || $refreshtemplates) {
+            $coursetemplates = [0 => get_string('choosedots')]
+                + examcourse_manager::get_template_options($eventforoptions);
+            if ($canselectexamtemplate && $caneditevent) {
+                $mform->addElement(
+                    'select',
+                    'coursetemplate',
+                    get_string('examcourse_template_field', 'mod_bookit'),
+                    $coursetemplates
+                );
+                $mform->disabledIf('coursetemplate', 'editevent', 'neq');
+                $mform->setType('coursetemplate', PARAM_INT);
+                $mform->addHelpButton('coursetemplate', 'examcourse_template_field', 'mod_bookit');
+                if ($refreshtemplates) {
+                    // Reload the list when faculty or term change; hidden while no template fits.
+                    $this->templaterefreshargs = [
+                        $mform->getAttribute('id'),
+                        (int)$cmid,
+                        (int)($eventid ?? 0),
+                        $showexamtemplate,
+                    ];
+                }
+            } else {
+                $selected = (int)($existingevent->coursetemplate ?? 0);
+                $display = $coursetemplates[$selected] ?? get_string('choosedots');
+                $mform->addElement(
+                    'static',
+                    'coursetemplate_readonly',
+                    get_string('examcourse_template_field', 'mod_bookit'),
+                    s($display)
+                );
+                $mform->addHelpButton('coursetemplate_readonly', 'examcourse_template_field', 'mod_bookit');
+                $mform->addElement('hidden', 'coursetemplate', $selected);
+                $mform->setType('coursetemplate', PARAM_INT);
+            }
+        } else {
+            $mform->addElement('hidden', 'coursetemplate');
+            $mform->setType('coursetemplate', PARAM_INT);
+        }
+
         if ($this->is_optional_field_enabled($config, 'compensationfordisadvantages')) {
             $mform->addElement(
                 'editor',
@@ -480,6 +540,28 @@ class edit_event_form extends dynamic_form {
             $mform->setType('totalparticipantsamount', PARAM_RAW_TRIMMED);
             $mform->addRule('totalparticipantsamount', null, 'numeric', null, 'client');
             $mform->addHelpButton('totalparticipantsamount', 'event_totalparticipants', 'mod_bookit');
+        }
+        $canviewexamcourse = event_access_manager::can_view_examcourse($context, (int)$USER->id);
+        // The exam course link is only written by the exam course creation, so it is shown read-only.
+        if ($caneditinternal || $canviewexamcourse) {
+            $refcourselabel = get_string('examcourse_created_field', 'mod_bookit');
+            $refcoursedisplay = '';
+            $refcoursevalue = 0;
+            if ($existingevent && !empty($existingevent->refcourseid)) {
+                $refcoursevalue = (int)$existingevent->refcourseid;
+                // The exam course may have been deleted in the meantime; the booking stays usable.
+                $refcourse = $DB->get_record('course', ['id' => $refcoursevalue], 'id, fullname', IGNORE_MISSING);
+                $refcoursedisplay = $refcourse
+                    ? format_string($refcourse->fullname)
+                    : get_string('examcourse_deleted', 'mod_bookit');
+            }
+            $mform->addElement('static', 'refcourseid_readonly', $refcourselabel, s($refcoursedisplay));
+            $mform->addHelpButton('refcourseid_readonly', 'examcourse_created_field', 'mod_bookit');
+            $mform->addElement('hidden', 'refcourseid', $refcoursevalue);
+            $mform->setType('refcourseid', PARAM_INT);
+        } else {
+            $mform->addElement('hidden', 'refcourseid');
+            $mform->setType('refcourseid', PARAM_INT);
         }
 
         // Add the "bookingstatus" field.
@@ -726,6 +808,7 @@ class edit_event_form extends dynamic_form {
                     $bookedresources[$rid] = [
                         'amount' => $br->get_amount(),
                         'status' => $br->get_status()->value,
+                        'statusnote' => (string)$br->get_statusnote(),
                     ];
                 }
             }
@@ -750,6 +833,9 @@ class edit_event_form extends dynamic_form {
         // Get active resources grouped by category for booking form.
         if ($resourcesenabled) {
             $resourcesdata = resource_manager::get_active_resources_grouped();
+            if (!empty($eventid) && !$bookingcompleted) {
+                $resourcesdata = $this->merge_inactive_booked_resources_into_grouped((int)$eventid, $resourcesdata);
+            }
             $this->add_resources_fields($mform, $resourcesdata, $bookingcompleted, $bookedresources);
         }
 
@@ -938,6 +1024,11 @@ class edit_event_form extends dynamic_form {
 
         $this->inject_examiner_selector_labels($mform, $data);
 
+        // Dynamic forms collect JavaScript while rendering, so the template refresh is started here.
+        if ($this->templaterefreshargs !== null) {
+            $PAGE->requires->js_call_amd('mod_bookit/examcourse_template_refresh', 'init', $this->templaterefreshargs);
+        }
+
         // Re-apply after starttime setDefault(), which resets usercreated to the numeric id.
         if ($existingevent && !empty($existingevent->usercreated) && $mform->elementExists('usercreated')) {
             $user = $DB->get_record('user', ['id' => (int)$existingevent->usercreated]);
@@ -946,6 +1037,44 @@ class edit_event_form extends dynamic_form {
                 : get_string('deleteduser', 'moodle');
             $mform->getElement('usercreated')->setValue($displayname);
         }
+    }
+
+    /**
+     * Booking values that decide which exam course templates are offered and accepted.
+     *
+     * The form, the check on save and the template list web service use the same values. The faculty
+     * and term sent with the form count for a new booking and, for users who may edit it, for an
+     * existing one. Before anything is sent, a new booking uses the form's start values.
+     *
+     * @param stdClass|null $existingevent Stored booking, null for a new one
+     * @param bool $usesubmitted Whether the submitted faculty and term may be used
+     * @param array $defaults Start values of a new booking, keyed by field name
+     * @return stdClass
+     */
+    private function get_event_for_template_options(
+        ?stdClass $existingevent,
+        bool $usesubmitted,
+        array $defaults = []
+    ): stdClass {
+        global $USER;
+
+        $values = [];
+        foreach (['institutionid', 'semester'] as $field) {
+            $values[$field] = null;
+            $submitted = $usesubmitted ? ($this->_ajaxformdata[$field] ?? null) : null;
+            if (is_scalar($submitted) && is_numeric($submitted)) {
+                $values[$field] = (int)$submitted;
+            } else if ($existingevent === null && isset($defaults[$field])) {
+                $values[$field] = (int)$defaults[$field];
+            }
+        }
+
+        return examcourse_manager::get_template_basis(
+            $existingevent,
+            (int)$USER->id,
+            $values['institutionid'],
+            $values['semester']
+        );
     }
 
     /**
@@ -1190,6 +1319,18 @@ class edit_event_form extends dynamic_form {
             $formdata->name = $currentevent->name;
         }
 
+        // The exam course link is written only by the exam course creation, never from submitted form data.
+        $formdata->refcourseid = $currentevent ? $currentevent->refcourseid : 0;
+
+        // Without the selection right the stored exam course template stays unchanged.
+        if (!event_access_manager::can_select_examcourse_template($context, (int)$USER->id)) {
+            if ($currentevent) {
+                $formdata->coursetemplate = $currentevent->coursetemplate;
+            } else {
+                $formdata->coursetemplate = 0;
+            }
+        }
+
         if (is_array($formdata->supportpersons)) {
             $formdata->supportpersons = implode(',', array_filter($formdata->supportpersons));
         }
@@ -1381,7 +1522,7 @@ class edit_event_form extends dynamic_form {
             return $currentevent->resources;
         }
 
-        return $this->build_resource_mappings_from_checkbox_submission($formdata);
+        return $this->build_resource_mappings_from_checkbox_submission($formdata, $currentevent);
     }
 
     /**
@@ -1406,18 +1547,22 @@ class edit_event_form extends dynamic_form {
      * Build resource mappings from submitted checkbox and amount fields.
      *
      * @param stdClass $formdata Submitted form data
+     * @param bookit_event|null $currentevent Existing event when editing
      * @return array List of mapping objects with resourceid and amount
      * @throws dml_exception
      */
-    private function build_resource_mappings_from_checkbox_submission(stdClass $formdata): array {
-        $mappings = [];
+    private function build_resource_mappings_from_checkbox_submission(
+        stdClass $formdata,
+        ?bookit_event $currentevent = null
+    ): array {
+        $mappingsbyid = [];
         foreach (resource_manager::get_active_resources_grouped() as $categorygroup) {
             foreach ($categorygroup['resources'] as $resource) {
-                $id = $resource['id'];
+                $id = (int)$resource['id'];
                 $checkboxname = 'checkbox_' . $id;
                 if ($formdata->$checkboxname ?? false) {
                     $amount = $resource['amountirrelevant'] ? 1 : (int)($formdata->{'resource_' . $id} ?? 1);
-                    $mappings[] = (object) [
+                    $mappingsbyid[$id] = (object) [
                         'resourceid' => $id,
                         'amount' => $amount,
                     ];
@@ -1425,7 +1570,129 @@ class edit_event_form extends dynamic_form {
             }
         }
 
-        return $mappings;
+        if ($currentevent !== null) {
+            foreach ($currentevent->resources as $existingmapping) {
+                $resourceid = (int)$existingmapping->resourceid;
+                $resource = resource_manager::get_resource_by_id($resourceid);
+                if ($resource === null || $resource->is_active()) {
+                    continue;
+                }
+
+                $checkboxname = 'checkbox_' . $resourceid;
+                if (property_exists($formdata, $checkboxname) && empty($formdata->$checkboxname)) {
+                    continue;
+                }
+
+                if (isset($mappingsbyid[$resourceid])) {
+                    continue;
+                }
+
+                if (!$resource->is_amountirrelevant() && isset($formdata->{'resource_' . $resourceid})) {
+                    $amount = (int)$formdata->{'resource_' . $resourceid};
+                } else {
+                    $amount = (int)$existingmapping->amount;
+                }
+
+                $mappingsbyid[$resourceid] = (object) [
+                    'resourceid' => $resourceid,
+                    'amount' => $amount,
+                ];
+            }
+        }
+
+        return array_values($mappingsbyid);
+    }
+
+    /**
+     * Append inactive catalog resources that are already booked on an event to grouped form data.
+     *
+     * @param int $eventid Event id
+     * @param array $grouped Output of resource_manager::get_active_resources_grouped()
+     * @return array Grouped resources including inactive booked items
+     * @throws dml_exception
+     */
+    private function merge_inactive_booked_resources_into_grouped(int $eventid, array $grouped): array {
+        global $DB;
+
+        $presentids = [];
+        foreach ($grouped as $categorygroup) {
+            foreach ($categorygroup['resources'] as $resource) {
+                $presentids[(int)$resource['id']] = true;
+            }
+        }
+
+        $sql = "
+            SELECT
+                r.id AS resource_id,
+                r.name AS resource_name,
+                r.description AS resource_description,
+                r.amount AS resource_amount,
+                r.amountirrelevant AS resource_amountirrelevant,
+                r.sortorder AS resource_sortorder,
+                r.roomids AS resource_roomids,
+                c.id AS category_id,
+                c.name AS category_name,
+                c.sortorder AS category_sortorder
+            FROM {bookit_event_resource} er
+            JOIN {bookit_resource} r ON r.id = er.resourceid
+            JOIN {bookit_resource_category} c ON c.id = r.categoryid
+            WHERE er.eventid = :eventid
+              AND r.active = 0
+        ";
+
+        $records = $DB->get_records_sql($sql, ['eventid' => $eventid]);
+        if ($records === []) {
+            return $grouped;
+        }
+
+        $groupedbycat = [];
+        foreach ($grouped as $categorygroup) {
+            $groupedbycat[(int)$categorygroup['category']['id']] = $categorygroup;
+        }
+
+        foreach ($records as $record) {
+            $resourceid = (int)$record->resource_id;
+            if (isset($presentids[$resourceid])) {
+                continue;
+            }
+
+            $catid = (int)$record->category_id;
+            if (!isset($groupedbycat[$catid])) {
+                $groupedbycat[$catid] = [
+                    'category' => [
+                        'id' => $catid,
+                        'name' => $record->category_name,
+                        'sortorder' => $record->category_sortorder,
+                    ],
+                    'resources' => [],
+                ];
+            }
+
+            $groupedbycat[$catid]['resources'][] = [
+                'id' => $resourceid,
+                'name' => $record->resource_name,
+                'description' => $record->resource_description,
+                'amount' => $record->resource_amount,
+                'amountirrelevant' => (bool)$record->resource_amountirrelevant,
+                'sortorder' => $record->resource_sortorder,
+                'roomids' => $record->resource_roomids,
+            ];
+            $presentids[$resourceid] = true;
+        }
+
+        uasort(
+            $groupedbycat,
+            static fn(array $a, array $b): int => ((int)$a['category']['sortorder']) <=> ((int)$b['category']['sortorder'])
+        );
+        foreach ($groupedbycat as &$categorygroup) {
+            usort(
+                $categorygroup['resources'],
+                static fn(array $a, array $b): int => ((int)$a['sortorder']) <=> ((int)$b['sortorder'])
+            );
+        }
+        unset($categorygroup);
+
+        return array_values($groupedbycat);
     }
 
     /**
@@ -1434,7 +1701,7 @@ class edit_event_form extends dynamic_form {
      * @param \MoodleQuickForm $mform The form instance
      * @param array $resourcesdata Grouped resources data from resource_manager
      * @param bool $bookingcompleted When true, only booked resources are shown (read-only).
-     * @param array $bookedresources Map of resourceid => ['amount' => int, 'status' => string].
+     * @param array $bookedresources Map of resourceid => ['amount' => int, 'status' => string, 'statusnote' => string].
      * @return void
      * @throws coding_exception
      * @throws dml_exception
@@ -1492,13 +1759,15 @@ class edit_event_form extends dynamic_form {
                     $bookedinfo = $bookedresources[$resource['id']];
                     $bookedamount = $bookedinfo['amount'];
                     $bookedstatus = $bookedinfo['status'];
-                    $badgeclass = 'badge ' . event_manager::get_resource_status_bootstrap_badge_class($bookedstatus);
-                    $statuslabel = event_manager::get_resource_status_label($bookedstatus);
-                    $statichtml = '<span class="' . $badgeclass . '">' . $statuslabel . '</span>';
+                    $statichtml = \mod_bookit\output\booking_status_cell::resource_status_badge_html($bookedstatus);
                     if (!$resource['amountirrelevant']) {
                         $statichtml .= ' &nbsp;' . get_string('booking:resource_amount', 'mod_bookit')
                             . ': <strong>' . $bookedamount . '</strong>';
                     }
+                    $statichtml .= \mod_bookit\output\booking_status_cell::resource_status_note_html(
+                        $bookedstatus,
+                        $bookedinfo['statusnote'] ?? ''
+                    );
                     $mform->addElement('static', 'resourcestatus_' . $resource['id'], $resource['name'], $statichtml);
                     continue;
                 }
@@ -1550,7 +1819,8 @@ class edit_event_form extends dynamic_form {
                 foreach ($rooms as $room) {
                     $shortname = s($room['shortname'] ?? $room['name']);
                     $color = s($room['color']);
-                    $roomhtml .= '<span class="badge ms-1" style="background-color:' . $color . ';color:#fff;"'
+                    $textcolor = s($room['textcolor'] ?? '#fff');
+                    $roomhtml .= '<span class="badge ms-1" style="background-color:' . $color . ';color:' . $textcolor . ';"'
                         . ' title="' . s($room['name']) . '">' . $shortname . '</span>';
                 }
                 $roomhtml .= '</span>';
@@ -1753,6 +2023,21 @@ class edit_event_form extends dynamic_form {
         );
         foreach ($poolerrors as $fieldname => $message) {
             $errors[$fieldname] = $message;
+        }
+
+        // A newly chosen exam course template must be one of the templates offered to this user. The raw
+        // submitted value is checked, because a hidden template field would accept any course id.
+        $submittedtemplate = (int)($this->_ajaxformdata['coursetemplate'] ?? $data['coursetemplate'] ?? 0);
+        $storedtemplate = (int)($existingevent->coursetemplate ?? 0);
+        if (
+            $submittedtemplate > 0
+            && $submittedtemplate !== $storedtemplate
+            && event_access_manager::can_select_examcourse_template($context, (int)$USER->id)
+        ) {
+            $eventforoptions = $this->get_event_for_template_options($existingevent, $existingevent === null || $caneditpublic);
+            if (!array_key_exists($submittedtemplate, examcourse_manager::get_template_options($eventforoptions))) {
+                $errors['coursetemplate'] = get_string('examcourse_template_not_allowed', 'mod_bookit');
+            }
         }
 
         if ($existingevent === null || $caneditpublic) {

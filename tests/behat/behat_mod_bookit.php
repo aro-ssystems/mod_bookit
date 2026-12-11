@@ -73,6 +73,27 @@ class behat_mod_bookit extends behat_base {
     }
 
     /**
+     * Opens the resources page of a booking.
+     *
+     * @When I open the Bookit event resources of :eventname for :activity
+     * @param string $eventname
+     * @param string $activity
+     */
+    public function i_open_the_bookit_event_resources_of_for(string $eventname, string $activity): void {
+        global $DB;
+
+        $bookit = $DB->get_record('bookit', ['name' => $activity], 'id, course', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('bookit', $bookit->id, $bookit->course, false, MUST_EXIST);
+        $eventid = (int)$DB->get_field_sql(
+            'SELECT id FROM {bookit_event} WHERE ' . $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+            ['name' => $eventname],
+            MUST_EXIST
+        );
+        $url = new moodle_url('/mod/bookit/view/event_resources.php', ['id' => $cm->id, 'eventid' => $eventid]);
+        $this->getSession()->visit($this->locate_path($url->out_as_local_url(false)));
+    }
+
+    /**
      * Opens the Bookit overview with an explicit booking-status filter only.
      *
      * @When I open the Bookit overview :tab for :activity with booking status filter :statuses
@@ -190,6 +211,106 @@ class behat_mod_bookit extends behat_base {
         );
         $url = new moodle_url('/mod/bookit/admin/view_room.php', ['id' => $roomid]);
         $this->getSession()->visit($this->locate_path($url->out_as_local_url(false)));
+    }
+
+    /**
+     * Configure exam course creation: template and target course categories by idnumber.
+     *
+     * Enables the resources module and automatic exam course creation, so a confirmed booking
+     * with a template creates its exam course in the target category.
+     *
+     * @Given the Bookit exam course templates come from category :tplidnumber and exam courses go to category :targetidnumber
+     * @param string $tplidnumber
+     * @param string $targetidnumber
+     */
+    public function the_bookit_exam_course_categories_are(string $tplidnumber, string $targetidnumber): void {
+        global $DB;
+
+        $templatecategory = (int)$DB->get_field('course_categories', 'id', ['idnumber' => $tplidnumber], MUST_EXIST);
+        $targetcategory = (int)$DB->get_field('course_categories', 'id', ['idnumber' => $targetidnumber], MUST_EXIST);
+
+        set_config(\mod_bookit\local\install_helper::CONFIG_RESOURCES_ENABLED, 1, 'mod_bookit');
+        set_config(\mod_bookit\local\install_helper::CONFIG_EXAMCOURSE_AUTOCREATE_ENABLED, 1, 'mod_bookit');
+        set_config(\mod_bookit\local\install_helper::CONFIG_EXAMCOURSE_TEMPLATE_CATEGORYID, $templatecategory, 'mod_bookit');
+        set_config(\mod_bookit\local\install_helper::CONFIG_EXAMCOURSE_TARGET_CATEGORYID, $targetcategory, 'mod_bookit');
+    }
+
+    /**
+     * Delete the exam course that is linked to a booking, as when courses are cleaned up after a term.
+     *
+     * @Given the exam course of Bookit event :eventname is deleted
+     * @param string $eventname
+     */
+    public function the_exam_course_of_bookit_event_is_deleted(string $eventname): void {
+        global $DB;
+
+        $refcourseid = (int)$DB->get_field_select(
+            'bookit_event',
+            'refcourseid',
+            $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+            ['name' => $eventname],
+            MUST_EXIST
+        );
+        delete_course($refcourseid, false);
+    }
+
+    /**
+     * Give a faculty its own exam course template category.
+     *
+     * @Given the Bookit exam course templates of institution :institution come from category :idnumber
+     * @param string $institution
+     * @param string $idnumber
+     */
+    public function the_bookit_exam_course_templates_of_institution_come_from(string $institution, string $idnumber): void {
+        global $DB;
+
+        $institutionid = $this->get_bookit_institution_id($institution);
+        $categoryid = (int)$DB->get_field('course_categories', 'id', ['idnumber' => $idnumber], MUST_EXIST);
+        \mod_bookit\local\manager\examcourse_manager::upsert_mapping(
+            \mod_bookit\local\manager\examcourse_manager::PURPOSE_TEMPLATE,
+            $institutionid,
+            \mod_bookit\local\manager\examcourse_manager::SEMESTER_INSTITUTION_WIDE,
+            $categoryid
+        );
+    }
+
+    /**
+     * Id of a faculty by its name.
+     *
+     * @param string $name
+     * @return int
+     */
+    private function get_bookit_institution_id(string $name): int {
+        global $DB;
+
+        return (int)$DB->get_field_select(
+            'bookit_institution',
+            'id',
+            $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+            ['name' => $name],
+            MUST_EXIST
+        );
+    }
+
+    /**
+     * Move a booking to another faculty.
+     *
+     * @Given the Bookit event :eventname belongs to institution :institution
+     * @param string $eventname
+     * @param string $institution
+     */
+    public function the_bookit_event_belongs_to_institution(string $eventname, string $institution): void {
+        global $DB;
+
+        $institutionid = $this->get_bookit_institution_id($institution);
+        $eventid = (int)$DB->get_field_select(
+            'bookit_event',
+            'id',
+            $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+            ['name' => $eventname],
+            MUST_EXIST
+        );
+        $DB->set_field('bookit_event', 'institutionid', $institutionid, ['id' => $eventid]);
     }
 
     /**
@@ -3305,6 +3426,36 @@ class behat_mod_bookit extends behat_base {
         if ($present !== $expected) {
             throw new ExpectationException(
                 "Core sort control expectation failed for column \"$column\".",
+                $this->getSession()
+            );
+        }
+    }
+
+    /**
+     * Open a path that must refuse the current user.
+     *
+     * The usual visit step aborts on the permission page. This step reads that page.
+     *
+     * @Given I should be denied access to :path
+     * @param string $path
+     * @throws ExpectationException
+     */
+    public function i_should_be_denied_access_to(string $path): void {
+        global $CFG;
+
+        // Read the response outside the browser. A browser visit leaves the permission
+        // page open, and the framework then fails the step for that page.
+        $pairs = [];
+        foreach ($this->getSession()->getDriver()->getWebDriver()->manage()->getCookies() as $cookie) {
+            $pairs[] = $cookie->getName() . '=' . $cookie->getValue();
+        }
+        $url = rtrim($CFG->behat_wwwroot, '/') . $path;
+        $curl = new \curl();
+        $curl->setHeader('Cookie: ' . implode('; ', $pairs));
+        $body = (string) $curl->get($url);
+        if (stripos($body, 'permissions') === false) {
+            throw new ExpectationException(
+                'Expected a permission error for ' . $path,
                 $this->getSession()
             );
         }

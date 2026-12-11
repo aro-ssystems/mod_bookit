@@ -60,11 +60,35 @@ class install_helper {
     /** Default standalone weekplan schedule. */
     public const DEFAULT_WEEKPLAN_SCHEDULE = "Mo 09:00-17:00\nDi 09:00-17:00\nMi 09:00-17:00\nDo 09:00-17:00\nFr 09:00-17:00";
 
+    /** Auto-create exam course when booking status becomes confirmed. */
+    public const CONFIG_EXAMCOURSE_AUTOCREATE_ENABLED = 'examcourse_autocreate_enabled';
+
+    /** Include booking person's teacher courses in exam template options. */
+    public const CONFIG_EXAMCOURSE_INCLUDE_TEACHER_COURSES = 'examcourse_include_teacher_courses';
+
+    /** Site default Moodle category for exam course templates. */
+    public const CONFIG_EXAMCOURSE_TEMPLATE_CATEGORYID = 'examcourse_template_categoryid';
+
+    /** Site default Moodle category for newly created exam courses. */
+    public const CONFIG_EXAMCOURSE_TARGET_CATEGORYID = 'examcourse_target_categoryid';
+
     /** Config key for the optional resources module state. */
     public const CONFIG_RESOURCES_ENABLED = 'resourcesenabled';
 
     /** Config key for the optional checklist module state. */
     public const CONFIG_CHECKLIST_ENABLED = 'checklistenabled';
+
+    /** Master enable for resource status-change notifications. */
+    public const CONFIG_RESOURCESTATUS_NOTIFICATIONS_ENABLED = 'resourcestatus_notifications_enabled';
+
+    /** Include booking person (usercreated) for resource status-change notifications. */
+    public const CONFIG_RESOURCESTATUS_NOTIFY_BOOKINGPERSON = 'resourcestatus_notify_bookingperson';
+
+    /** Include person in charge for resource status-change notifications. */
+    public const CONFIG_RESOURCESTATUS_NOTIFY_PERSONINCHARGE = 'resourcestatus_notify_personincharge';
+
+    /** Include other examiners for resource status-change notifications. */
+    public const CONFIG_RESOURCESTATUS_NOTIFY_OTHEREXAMINERS = 'resourcestatus_notify_otherexaminers';
 
     /**
      * Check whether the optional resources module is enabled.
@@ -262,6 +286,25 @@ class install_helper {
     }
 
     /**
+     * Ensure exam-course workflow defaults exist for fresh installs.
+     *
+     * @return void
+     */
+    public static function ensure_examcourse_defaults(): void {
+        $defaults = [
+            self::CONFIG_EXAMCOURSE_AUTOCREATE_ENABLED => 0,
+            self::CONFIG_EXAMCOURSE_INCLUDE_TEACHER_COURSES => 0,
+            self::CONFIG_EXAMCOURSE_TEMPLATE_CATEGORYID => 0,
+            self::CONFIG_EXAMCOURSE_TARGET_CATEGORYID => 0,
+        ];
+        foreach ($defaults as $configkey => $defaultvalue) {
+            if (get_config('mod_bookit', $configkey) === false) {
+                set_config($configkey, $defaultvalue, 'mod_bookit');
+            }
+        }
+    }
+
+    /**
      * Ensure expressive booking-status notification defaults exist for fresh installs.
      *
      * @return void
@@ -287,6 +330,25 @@ class install_helper {
 
             self::normalize_booking_status_notification_shared_template($statuskey, 'subject');
             self::normalize_booking_status_notification_shared_template($statuskey, 'body');
+        }
+    }
+
+    /**
+     * Ensure resource status-change notification defaults exist for fresh installs.
+     *
+     * @return void
+     */
+    public static function ensure_resource_status_notification_defaults(): void {
+        $defaults = [
+            self::CONFIG_RESOURCESTATUS_NOTIFICATIONS_ENABLED => 1,
+            self::CONFIG_RESOURCESTATUS_NOTIFY_BOOKINGPERSON => 1,
+            self::CONFIG_RESOURCESTATUS_NOTIFY_PERSONINCHARGE => 1,
+            self::CONFIG_RESOURCESTATUS_NOTIFY_OTHEREXAMINERS => 0,
+        ];
+        foreach ($defaults as $configkey => $defaultvalue) {
+            if (get_config('mod_bookit', $configkey) === false) {
+                set_config($configkey, $defaultvalue, 'mod_bookit');
+            }
         }
     }
 
@@ -1557,7 +1619,7 @@ class install_helper {
     private static function default_room_record(): \stdClass {
         return (object)[
             'name' => self::DEFAULT_ROOM_NAME,
-            'shortname' => '',
+            'shortname' => room::DEFAULT_SHORTNAME,
             'description' => self::DEFAULT_ROOM_DESCRIPTION,
             'location' => '',
             'eventcolor' => '',

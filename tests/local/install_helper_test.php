@@ -58,7 +58,7 @@ final class install_helper_test extends advanced_testcase {
         $institution = $DB->get_record('bookit_institution', [], '*', MUST_EXIST);
 
         $this->assertSame(install_helper::DEFAULT_ROOM_NAME, $room->name);
-        $this->assertSame('', (string)$room->shortname);
+        $this->assertSame(room::DEFAULT_SHORTNAME, (string)$room->shortname);
         $this->assertSame(install_helper::DEFAULT_ROOM_DESCRIPTION, (string)$room->description);
         $this->assertSame('', (string)$room->eventcolor);
         $this->assertSame('', (string)$room->location);
@@ -137,6 +137,26 @@ final class install_helper_test extends advanced_testcase {
         $this->assertSame([], $forced['errors']);
         $this->assertCount(5, $forced['imported']);
         $this->assertContains('bookit_supportonsite', $forced['imported']);
+    }
+
+    /**
+     * The shipped on-site support role may see the exam course of a booking by default.
+     *
+     * @return void
+     */
+    public function test_support_preset_can_view_exam_course(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+
+        install_helper::import_default_roles_with_report();
+
+        $roleid = (int)$DB->get_field('role', 'id', ['shortname' => 'bookit_supportonsite'], MUST_EXIST);
+        $permission = $DB->get_field('role_capabilities', 'permission', [
+            'roleid' => $roleid,
+            'contextid' => \context_system::instance()->id,
+            'capability' => 'mod/bookit:viewexamcourse',
+        ]);
+        $this->assertSame(CAP_ALLOW, (int)$permission);
     }
 
     /**
