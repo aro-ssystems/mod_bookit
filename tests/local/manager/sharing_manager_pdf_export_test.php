@@ -68,6 +68,44 @@ final class sharing_manager_pdf_export_test extends advanced_testcase {
     }
 
     /**
+     * Without an entered file name the title names the file.
+     *
+     * @dataProvider title_fallback_provider
+     * @param string $requested
+     * @param string $title
+     * @param string $expected
+     */
+    public function test_title_names_the_file_without_a_filename(string $requested, string $title, string $expected): void {
+        $this->assertSame($expected, sharing_manager::get_pdf_export_filename($requested, $title));
+    }
+
+    /**
+     * Entered file names, titles and the expected download names.
+     *
+     * @return array[]
+     */
+    public static function title_fallback_provider(): array {
+        return [
+            'entered name wins over the title' => ['exam-checklist', 'Some title', 'exam-checklist.pdf'],
+            'empty name uses the title' => ['', 'Klausur Sommer 2027', 'Klausur Sommer 2027.pdf'],
+            'spaces only use the title' => ['   ', 'Master checklist', 'Master checklist.pdf'],
+            'characters that are not allowed are removed from the title' => ['', 'Prüfung: A/B', 'Prüfung AB.pdf'],
+            'entered extension is not doubled' => ['liste.pdf', 'Some title', 'liste.pdf'],
+            'title ending in the extension' => ['', 'Plan.pdf', 'Plan.pdf'],
+        ];
+    }
+
+    /**
+     * Neither the entered name nor the title gives a usable name.
+     *
+     * @return void
+     */
+    public function test_unusable_title_falls_back_to_default(): void {
+        $this->assertMatchesRegularExpression(self::DEFAULT_NAME_PATTERN, sharing_manager::get_pdf_export_filename('', '///'));
+        $this->assertMatchesRegularExpression(self::DEFAULT_NAME_PATTERN, sharing_manager::get_pdf_export_filename('.pdf', '  '));
+    }
+
+    /**
      * Inputs without a usable name.
      *
      * @return array[]
