@@ -73,6 +73,27 @@ class behat_mod_bookit extends behat_base {
     }
 
     /**
+     * Opens the resources page of a booking.
+     *
+     * @When I open the Bookit event resources of :eventname for :activity
+     * @param string $eventname
+     * @param string $activity
+     */
+    public function i_open_the_bookit_event_resources_of_for(string $eventname, string $activity): void {
+        global $DB;
+
+        $bookit = $DB->get_record('bookit', ['name' => $activity], 'id, course', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('bookit', $bookit->id, $bookit->course, false, MUST_EXIST);
+        $eventid = (int)$DB->get_field_sql(
+            'SELECT id FROM {bookit_event} WHERE ' . $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+            ['name' => $eventname],
+            MUST_EXIST
+        );
+        $url = new moodle_url('/mod/bookit/view/event_resources.php', ['id' => $cm->id, 'eventid' => $eventid]);
+        $this->getSession()->visit($this->locate_path($url->out_as_local_url(false)));
+    }
+
+    /**
      * Opens the Bookit overview with an explicit booking-status filter only.
      *
      * @When I open the Bookit overview :tab for :activity with booking status filter :statuses
@@ -3405,6 +3426,36 @@ class behat_mod_bookit extends behat_base {
         if ($present !== $expected) {
             throw new ExpectationException(
                 "Core sort control expectation failed for column \"$column\".",
+                $this->getSession()
+            );
+        }
+    }
+
+    /**
+     * Open a path that must refuse the current user.
+     *
+     * The usual visit step aborts on the permission page. This step reads that page.
+     *
+     * @Given I should be denied access to :path
+     * @param string $path
+     * @throws ExpectationException
+     */
+    public function i_should_be_denied_access_to(string $path): void {
+        global $CFG;
+
+        // Read the response outside the browser. A browser visit leaves the permission
+        // page open, and the framework then fails the step for that page.
+        $pairs = [];
+        foreach ($this->getSession()->getDriver()->getWebDriver()->manage()->getCookies() as $cookie) {
+            $pairs[] = $cookie->getName() . '=' . $cookie->getValue();
+        }
+        $url = rtrim($CFG->behat_wwwroot, '/') . $path;
+        $curl = new \curl();
+        $curl->setHeader('Cookie: ' . implode('; ', $pairs));
+        $body = (string) $curl->get($url);
+        if (stripos($body, 'permissions') === false) {
+            throw new ExpectationException(
+                'Expected a permission error for ' . $path,
                 $this->getSession()
             );
         }

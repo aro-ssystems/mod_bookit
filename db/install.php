@@ -37,6 +37,7 @@ function xmldb_bookit_install(): void {
     \mod_bookit\local\install_helper::ensure_examcourse_defaults();
     // Set all notification settings to "active".
     \mod_bookit\local\install_helper::ensure_booking_status_notification_defaults();
+    \mod_bookit\local\install_helper::ensure_resource_status_notification_defaults();
 
     mtrace('BookIt baseline setup: ' . $report['status']);
 
