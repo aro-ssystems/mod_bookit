@@ -367,4 +367,137 @@ class mod_bookit_generator extends testing_module_generator {
             ),
         ];
     }
+
+    /**
+     * Create a category in the default master checklist for testing.
+     *
+     * Creates the default master checklist first when there is none yet.
+     *
+     * @param array $category Category data (name, description)
+     * @return int Inserted category ID
+     */
+    final public function create_checklist_category(array $category): int {
+        global $DB, $USER;
+
+        $master = $DB->get_record('bookit_checklist_master', ['isdefault' => 1], 'id, checklistcategories', IGNORE_MULTIPLE);
+        if (!$master) {
+            $now = time();
+            $master = (object)[
+                'name' => 'Default master checklist',
+                'description' => '',
+                'isdefault' => 1,
+                'checklistcategories' => '',
+                'usermodified' => $USER->id,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ];
+            $master->id = $DB->insert_record('bookit_checklist_master', $master);
+        }
+
+        $categoryid = (new \mod_bookit\local\entity\masterchecklist\bookit_checklist_category(
+            null,
+            (int)$master->id,
+            $category['name'],
+            $category['description'] ?? '',
+            ''
+        ))->save();
+
+        $order = array_filter(explode(',', (string)$master->checklistcategories));
+        $order[] = $categoryid;
+        $DB->set_field('bookit_checklist_master', 'checklistcategories', implode(',', $order), ['id' => $master->id]);
+
+        return $categoryid;
+    }
+
+    /**
+     * Create a master checklist item for testing.
+     *
+     * "category" is the category name, "roles" a comma-separated list of role shortnames and
+     * "rooms" a comma-separated list of room names. "duedaysrelation" is none, before or after.
+     *
+     * @param array $item Item data (title, category, roles, rooms, duedaysoffset, duedaysrelation, active)
+     * @return int Inserted item ID
+     */
+    final public function create_checklist_item(array $item): int {
+        global $DB, $USER;
+
+        $category = $DB->get_record_sql(
+            "SELECT id, masterid, checklistitems FROM {bookit_checklist_category} WHERE "
+            . $DB->sql_compare_text('name') . " = " . $DB->sql_compare_text(':name'),
+            ['name' => $item['category']],
+            MUST_EXIST
+        );
+
+        $roleids = [];
+        foreach (array_filter(array_map('trim', explode(',', $item['roles'] ?? ''))) as $shortname) {
+            $roleids[] = (int)$DB->get_field('role', 'id', ['shortname' => $shortname], MUST_EXIST);
+        }
+        $roomids = [];
+        foreach (array_filter(array_map('trim', explode(',', $item['rooms'] ?? ''))) as $roomname) {
+            $roomids[] = (int)$DB->get_field_sql(
+                "SELECT id FROM {bookit_room} WHERE " . $DB->sql_compare_text('name') . " = " . $DB->sql_compare_text(':name'),
+                ['name' => $roomname],
+                MUST_EXIST
+            );
+        }
+
+        $now = time();
+        $itemid = (new \mod_bookit\local\entity\masterchecklist\bookit_checklist_item(
+            null,
+            (int)$category->masterid,
+            (int)$category->id,
+            null,
+            $roomids,
+            $roleids,
+            $item['title'],
+            $item['description'] ?? '',
+            1,
+            null,
+            0,
+            0,
+            null,
+            isset($item['duedaysoffset']) && $item['duedaysoffset'] !== '' ? (int)$item['duedaysoffset'] : null,
+            $item['duedaysrelation'] ?? 'none',
+            $USER->id,
+            $now,
+            $now,
+            isset($item['active']) ? (int)$item['active'] : 1
+        ))->save();
+
+        $order = array_filter(explode(',', (string)$category->checklistitems));
+        $order[] = $itemid;
+        $DB->set_field('bookit_checklist_category', 'checklistitems', implode(',', $order), ['id' => $category->id]);
+
+        return $itemid;
+    }
+
+    /**
+     * Mark a checklist item of an event as done or open for one user.
+     *
+     * @param array $state State data (event name, item title, username, done)
+     * @return void
+     */
+    final public function create_event_checklist_state(array $state): void {
+        global $DB;
+
+        $eventid = (int)$DB->get_field_sql(
+            "SELECT MAX(id) FROM {bookit_event} WHERE " . $DB->sql_compare_text('name') . " = " . $DB->sql_compare_text(':name'),
+            ['name' => $state['event']],
+            MUST_EXIST
+        );
+        $itemid = (int)$DB->get_field_sql(
+            "SELECT MAX(id) FROM {bookit_checklist_item} WHERE "
+            . $DB->sql_compare_text('title') . " = " . $DB->sql_compare_text(':title'),
+            ['title' => $state['item']],
+            MUST_EXIST
+        );
+        $userid = (int)$DB->get_field('user', 'id', ['username' => $state['username']], MUST_EXIST);
+
+        \mod_bookit\local\manager\event_checklist_state_manager::set_item_state(
+            $eventid,
+            $itemid,
+            $userid,
+            (bool)($state['done'] ?? 1)
+        );
+    }
 }

@@ -344,6 +344,35 @@ final class upgrade_test extends advanced_testcase {
     }
 
     /**
+     * Checklist items keep their data, deactivated items stay deactivated.
+     *
+     * @return void
+     */
+    public function test_checklist_items_stay_untouched(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $ids = [];
+        foreach ([1, 0] as $active) {
+            $ids[] = $DB->insert_record('bookit_checklist_item', (object)[
+                'masterid' => 1,
+                'title' => 'Item ' . $active,
+                'itemtype' => 1,
+                'active' => $active,
+                'usermodified' => 2,
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+        }
+        $before = $DB->get_records_list('bookit_checklist_item', 'id', $ids, 'id ASC');
+
+        $this->upgrade_from_release();
+
+        $after = $DB->get_records_list('bookit_checklist_item', 'id', $ids, 'id ASC');
+        $this->assertEquals($before, $after);
+        $this->assertEquals([1, 0], array_values(array_map(fn($item) => (int)$item->active, $after)));
+    }
+
+    /**
      * Running the upgrade a second time changes nothing.
      *
      * @return void
