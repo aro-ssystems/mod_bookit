@@ -76,5 +76,30 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026121100, 'bookit');
     }
 
+    if ($oldversion < 2026121101) {
+        // Note or reason that belongs to the status of a booked resource.
+        $table = new xmldb_table('bookit_event_resource');
+        $field = new xmldb_field('statusnote', XMLDB_TYPE_TEXT, null, null, null, null, null, 'status');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Notification settings for resource status changes. Values that were already saved stay.
+        $defaults = [
+            'resourcestatus_notifications_enabled' => 1,
+            'resourcestatus_notify_bookingperson' => 1,
+            'resourcestatus_notify_personincharge' => 1,
+            'resourcestatus_notify_otherexaminers' => 0,
+        ];
+        foreach ($defaults as $name => $value) {
+            if (get_config('mod_bookit', $name) === false) {
+                set_config($name, $value, 'mod_bookit');
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026121101, 'bookit');
+    }
+
     return true;
 }
