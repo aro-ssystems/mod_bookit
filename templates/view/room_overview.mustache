@@ -47,20 +47,25 @@
     {{/hasrooms}}
 
     {{#hasrooms}}
-    <div class="mb-3">
-        <label for="bookit-room-overview-filter" class="form-label">
-            {{#str}}room_overview_filter, mod_bookit{{/str}}
-        </label>
-        <select id="bookit-room-overview-filter"
-                class="form-select"
-                multiple
-                size="6"
-                data-region="room-overview-filter"
-                aria-label="{{#str}}room_overview_filter, mod_bookit{{/str}}">
-            {{#filteroptions}}
-            <option value="{{id}}">{{{label}}}</option>
-            {{/filteroptions}}
-        </select>
+    <div class="mb-3 d-flex flex-wrap align-items-end gap-2">
+        <div>
+            <label for="bookit-room-overview-filter" class="form-label">
+                {{#str}}room_overview_filter, mod_bookit{{/str}}
+            </label>
+            <select id="bookit-room-overview-filter"
+                    class="form-select"
+                    multiple
+                    size="6"
+                    data-region="room-overview-filter"
+                    aria-label="{{#str}}room_overview_filter, mod_bookit{{/str}}">
+                {{#filteroptions}}
+                <option value="{{id}}">{{{label}}}</option>
+                {{/filteroptions}}
+            </select>
+        </div>
+        <button type="button" class="btn btn-primary" data-action="reset-room-filter">
+            {{#str}}overview_reset_filters, mod_bookit{{/str}}
+        </button>
     </div>
 
     <div class="table-responsive">

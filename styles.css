@@ -332,8 +332,9 @@
     color: #842029;
 }
 
-/* Highlighting the "Request booking" button */
-.ec-button:not(:disabled).ec-addButton {
+/* Highlighting the "Request booking" and "Room overview" buttons */
+.ec-button:not(:disabled).ec-addButton,
+.ec-button:not(:disabled).ec-roomOverviewButton {
     background-color: var(--primary);
     color: var(--ec-event-text-color);
 }
@@ -548,10 +549,6 @@
 .mod_bookit-view-calendar_view .bookit-room-legend-btn {
     flex: 0 0 auto;
     white-space: nowrap;
-}
-
-.mod_bookit-view-calendar_view .bookit-room-legend-overflow {
-    flex: 0 0 auto;
 }
 
 .mod_bookit-view-room_overview .bookit-room-overview-table {

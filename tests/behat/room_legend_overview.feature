@@ -2,7 +2,7 @@
 Feature: Room legend and overview
   In order to compare bookable rooms
   As a booking person
-  I need shortname buttons and a room overview button that is always there
+  I need shortname buttons and a room overview button in the calendar toolbar
 
   Background:
     Given the following "courses" exist:
@@ -39,12 +39,12 @@ Feature: Room legend and overview
     And I should see "BB"
     And I should not see "CC"
     And "[data-region='room-legend-buttons']" "css_element" should be visible
-    And "[data-region='room-legend-overflow']" "css_element" should be visible
-    And "Room overview" "link" should be visible
+    And "Room overview" "button" should be visible
+    And "Request booking" "button" should be visible
     When I hover "//button[contains(., 'AA')]" "xpath_element"
     Then I should see "Beamer"
     And I should see "Seats: 20"
-    When I click on "Room overview" "link"
+    When I click on "Room overview" "button"
     Then I should see "Short name"
     And I should see "Alpha"
     And I should see "Mic"
@@ -59,9 +59,42 @@ Feature: Room legend and overview
     And I click on "//tr[contains(., 'Default room')]//input[@data-action='toggle-room-active']" "xpath_element"
     When I am on the "My BookIt Activity" "bookit activity" page
     Then "[data-region='room-legend']" "css_element" should not exist
-    And "Room overview" "link" should not exist
+    And "Room overview" "button" should not exist
 
-  Scenario: A narrow window shows only the room overview
+  Scenario: Without the right to book the room overview button is still offered
+    Given the following "users" exist:
+      | username | firstname | lastname | email              |
+      | viewer   | Vera      | Viewer   | viewer@example.com |
+    And the following "roles" exist:
+      | shortname    | name          | archetype |
+      | bookitviewer | BookIt viewer | student   |
+    And the following "role capability" exists:
+      | role            | bookitviewer |
+      | mod/bookit:view | allow        |
+    And the following "course enrolments" exist:
+      | user   | course | role         |
+      | viewer | C1     | bookitviewer |
+    And I log in as "viewer"
+    And I change window size to "medium"
+    When I am on the "My BookIt Activity" "bookit activity" page
+    Then "Room overview" "button" should be visible
+    And "Request booking" "button" should not exist
+    When I click on "Room overview" "button"
+    Then I should see "Short name"
+    And I should see "Alpha"
+
+  Scenario: The shortname preview of the room overview button survives a change of the calendar view
+    Given I log in as "admin"
+    And I change window size to "medium"
+    And I am on the "My BookIt Activity" "bookit activity" page
+    When I click on "Month" "button"
+    And I hover ".ec-roomOverviewButton" "css_element"
+    Then I should see "AA, BB"
+    When I click on "Day" "button"
+    And I hover ".ec-roomOverviewButton" "css_element"
+    Then I should see "AA, BB"
+
+  Scenario: A narrow window hides the shortnames and keeps the room overview button
     Given the following "mod_bookit > rooms" exist:
       | name   | shortname | description | seats | active |
       | Room 1 | RM0001    | Extra       | 1     | 1      |
@@ -76,8 +109,8 @@ Feature: Room legend and overview
     And I change viewport size to "320x700"
     And I am on the "My BookIt Activity" "bookit activity" page
     Then "[data-region='room-legend-buttons']" "css_element" should not be visible
-    And "[data-region='room-legend-overflow']" "css_element" should be visible
-    When I click on "Room overview" "link"
+    And "Room overview" "button" should be visible
+    When I click on "Room overview" "button"
     Then I should see "Short name"
     And I should see "Description"
     And I should see "Seats"
@@ -107,7 +140,7 @@ Feature: Room legend and overview
     And I log in as "admin"
     And I change viewport size to "320x700"
     And I am on the "My BookIt Activity" "bookit activity" page
-    When I click on "Room overview" "link"
+    When I click on "Room overview" "button"
     Then I should see "R&D Lab"
     And I should not see "R&amp;D Lab"
     When I set the field "Filter rooms" to "RD — R&D Lab"

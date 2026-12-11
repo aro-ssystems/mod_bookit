@@ -1,7 +1,6 @@
 define(['jquery'], function($) {
     /**
-     * Show the shortname buttons only when all of them fit next to the room overview button.
-     * The room overview button itself is always visible.
+     * Show the shortname buttons only when all of them fit into the legend row.
      *
      * @param {HTMLElement} root Legend root element
      */
@@ -11,8 +10,8 @@ define(['jquery'], function($) {
             return;
         }
 
-        // Measure with buttons visible. The strip shrinks to the space the overview button
-        // leaves, so scrollWidth exceeds clientWidth as soon as one shortname is cut off.
+        // Measure with buttons visible. The strip cannot grow beyond the legend row,
+        // so scrollWidth exceeds clientWidth as soon as one shortname is cut off.
         buttons.classList.remove('d-none');
         buttons.hidden = false;
         // Force layout after un-hiding (display:none → visible).

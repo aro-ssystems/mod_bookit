@@ -53,7 +53,7 @@ Feature: Inactive room assignments stay visible
     And I should see "Kept Hall" in the "Morning exam" "table_row"
     And I am on the "My BookIt Activity" "bookit activity" page
     And I should not see "KEPT" in the "[data-region='room-legend']" "css_element"
-    And I click on "Room overview" "link"
+    And I click on "Room overview" "button"
     And I should not see "Kept Hall"
     And I navigate to "Plugins > Activity modules > BookIt" in site administration
     And I click on "Rooms" "link"

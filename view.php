@@ -254,11 +254,21 @@ foreach ($legendrooms as $legendroom) {
     $previewparts[] = s($legendroom['shortname']);
 }
 $templatecontext['roomlegend'] = [
-    'overviewurl' => $overviewurl,
-    'previewhtml' => implode(', ', $previewparts),
     'hasrooms' => $legendbuttons !== [],
     'rooms' => $legendbuttons,
 ];
+
+// The calendar toolbar offers the room overview as soon as there is a room to show.
+if ($legendbuttons !== []) {
+    $PAGE->requires->js_init_code(
+        'M.cfg.bookit_roomoverview = ' .
+        json_encode(
+            ['url' => $overviewurl, 'previewhtml' => implode(', ', $previewparts)],
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        ) .
+        ';'
+    );
+}
 
 // Render HTML via mustache templates.
 echo $OUTPUT->render_from_template('mod_bookit/view/calendar_view', $templatecontext);

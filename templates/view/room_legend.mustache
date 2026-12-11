@@ -18,12 +18,10 @@
     @template mod_bookit/view/room_legend
 
     Booking-facing room shortname legend above the calendar.
-    The room overview button is always shown next to the shortnames. When the
-    shortnames do not fit into the row, they are hidden and only the button stays.
+    When the shortnames do not fit into the row, they are hidden. The room
+    overview stays reachable through the calendar toolbar.
 
     Context variables required for this template:
-    * overviewurl - URL to room overview page
-    * previewhtml - Shortnames escaped once; the attribute escapes them again
     * hasrooms - Whether any active rooms exist
     * rooms - Array of:
       - shortname
@@ -35,8 +33,6 @@
 
     Example context (json):
     {
-      "overviewurl": "/mod/bookit/room_overview.php?id=5",
-      "previewhtml": "A1, B2",
       "hasrooms": true,
       "rooms": [{"shortname":"A1","name":"Room A","tooltiphtml":"Desc<br>Seats: 10","hascolor":true,"eventcolor":"#3a87ad","textcolor":"#fff"}]
     }
@@ -62,23 +58,6 @@
             {{shortname}}
         </button>
         {{/rooms}}
-    </div>
-    <div class="bookit-room-legend-overflow" data-region="room-legend-overflow">
-        <a href="{{overviewurl}}"
-           class="btn btn-sm btn-secondary bookit-room-legend-overview"
-           data-toggle="popover"
-           data-bs-toggle="popover"
-           data-trigger="hover focus"
-           data-bs-trigger="hover focus"
-           data-placement="bottom"
-           data-bs-placement="bottom"
-           data-html="true"
-           data-bs-html="true"
-           data-content="{{previewhtml}}"
-           data-bs-content="{{previewhtml}}"
-           title="{{#str}}room_overview, mod_bookit{{/str}}">
-            {{#str}}room_overview, mod_bookit{{/str}}
-        </a>
     </div>
 </div>
 {{/hasrooms}}

@@ -22,6 +22,16 @@ define([], function() {
             };
 
             select.addEventListener('change', applyFilter);
+
+            const reset = document.querySelector('[data-action="reset-room-filter"]');
+            if (reset) {
+                reset.addEventListener('click', function() {
+                    Array.from(select.options).forEach(function(option) {
+                        option.selected = false;
+                    });
+                    applyFilter();
+                });
+            }
         }
     };
 });
