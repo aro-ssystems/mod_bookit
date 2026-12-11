@@ -31,6 +31,14 @@ final class upgrade_test extends advanced_testcase {
     /** @var int Version of release 1.0.0, the state every upgrade starts from. */
     private const RELEASE_VERSION = 2026102600;
 
+    /** @var string[] Notification settings for resource status changes and their stored defaults. */
+    private const RESOURCE_STATUS_DEFAULTS = [
+        'resourcestatus_notifications_enabled' => '1',
+        'resourcestatus_notify_bookingperson' => '1',
+        'resourcestatus_notify_personincharge' => '1',
+        'resourcestatus_notify_otherexaminers' => '0',
+    ];
+
     /**
      * Load the upgrade script.
      *
@@ -162,6 +170,71 @@ final class upgrade_test extends advanced_testcase {
             'another room already uses the default shortname' => [[['Default room', ''], ['Lecture hall', 'DFLT']]],
             'two rooms carry the default name' => [[['Default room', ''], ['Default room', '']]],
         ];
+    }
+
+    /**
+     * Missing notification settings for resource status changes get their defaults.
+     *
+     * @return void
+     */
+    public function test_resource_status_notification_defaults_are_set(): void {
+        $this->resetAfterTest(true);
+        foreach (array_keys(self::RESOURCE_STATUS_DEFAULTS) as $name) {
+            unset_config($name, 'mod_bookit');
+        }
+
+        $this->upgrade_from_release();
+
+        foreach (self::RESOURCE_STATUS_DEFAULTS as $name => $value) {
+            $this->assertSame($value, get_config('mod_bookit', $name), $name);
+        }
+    }
+
+    /**
+     * Notification settings that were saved before the upgrade keep their value.
+     *
+     * @return void
+     */
+    public function test_saved_resource_status_notification_settings_stay(): void {
+        $this->resetAfterTest(true);
+        foreach (array_keys(self::RESOURCE_STATUS_DEFAULTS) as $name) {
+            unset_config($name, 'mod_bookit');
+        }
+        set_config('resourcestatus_notify_bookingperson', 0, 'mod_bookit');
+        set_config('resourcestatus_notify_otherexaminers', 1, 'mod_bookit');
+
+        $this->upgrade_from_release();
+        $this->upgrade_from_release();
+
+        $this->assertSame('0', get_config('mod_bookit', 'resourcestatus_notify_bookingperson'));
+        $this->assertSame('1', get_config('mod_bookit', 'resourcestatus_notify_otherexaminers'));
+        $this->assertSame('1', get_config('mod_bookit', 'resourcestatus_notifications_enabled'));
+        $this->assertSame('1', get_config('mod_bookit', 'resourcestatus_notify_personincharge'));
+    }
+
+    /**
+     * The upgrade keeps resources that are already booked.
+     *
+     * @return void
+     */
+    public function test_booked_resources_stay_untouched(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $id = $DB->insert_record('bookit_event_resource', (object)[
+            'eventid' => 1,
+            'resourceid' => 1,
+            'amount' => 2,
+            'status' => 'requested',
+            'usermodified' => 2,
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        $before = $DB->get_record('bookit_event_resource', ['id' => $id]);
+
+        $this->upgrade_from_release();
+
+        $this->assertEquals($before, $DB->get_record('bookit_event_resource', ['id' => $id]));
+        $this->assertNull($before->statusnote);
     }
 
     /**
