@@ -21,6 +21,7 @@
  * @copyright  2025 Justus Dieckmann RUB
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace mod_bookit\local\persistent;
 
 use core\persistent;
@@ -118,14 +119,14 @@ class room extends persistent {
     }
 
     /**
-     * Validate shortname length (Unicode-aware characters).
+     * Validate the shortname: the DB column holds at most 6 characters (#243).
      *
-     * @param string|null $value Shortname value.
+     * @param string|null $value
      * @return true|\lang_string
      */
     protected function validate_shortname($value) {
-        if (\core_text::strlen((string) $value) > self::SHORTNAME_MAX_LENGTH) {
-            return new \lang_string('error_room_shortname_too_long', 'mod_bookit', self::SHORTNAME_MAX_LENGTH);
+        if (\core_text::strlen((string)$value) > self::SHORTNAME_MAX_LENGTH) {
+            return new \lang_string('room_shortname_toolong', 'mod_bookit');
         }
         return true;
     }

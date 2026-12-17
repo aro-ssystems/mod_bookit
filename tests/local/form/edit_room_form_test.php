@@ -82,8 +82,8 @@ final class edit_room_form_test extends advanced_testcase {
      */
     public function test_shortname_error_string_in_english_and_german(): void {
         $manager = get_string_manager();
-        $english = $manager->get_string('error_room_shortname_too_long', 'mod_bookit', 6, 'en');
-        $german = $manager->get_string('error_room_shortname_too_long', 'mod_bookit', 6, 'de');
+        $english = $manager->get_string('room_shortname_toolong', 'mod_bookit', null, 'en');
+        $german = $manager->get_string('room_shortname_toolong', 'mod_bookit', null, 'de');
         $this->assertStringContainsString('6', $english);
         $this->assertStringContainsString('6', $german);
     }

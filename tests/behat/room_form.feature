@@ -54,7 +54,7 @@ Feature: Room form
       | Amount of seats | 12            |
       | Color           | #336699       |
     And I press "Save changes"
-    Then I should see "at most 6 characters"
+    Then I should see "not be longer than 6 characters"
     And I visit "/mod/bookit/admin/rooms.php"
     And I should not see "TOOLONG"
 
@@ -69,7 +69,7 @@ Feature: Room form
       | Amount of seats | 12      |
       | Color           | #336699 |
     And I press "Save changes"
-    Then I should see "at most 6 characters"
+    Then I should see "not be longer than 6 characters"
     And I visit "/mod/bookit/admin/rooms.php"
     And I should see "EDIT1"
     And I should not see "TOOLONG"

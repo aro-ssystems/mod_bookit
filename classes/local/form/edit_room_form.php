@@ -55,14 +55,8 @@ class edit_room_form extends \core\form\persistent {
         $mform->addRule('name', get_string('required'), 'required');
 
         $mform->addElement('text', 'shortname', get_string('room_shortname', 'mod_bookit'));
+        $mform->addRule('shortname', get_string('room_shortname_toolong', 'mod_bookit'), 'maxlength', 6, 'client');
         $mform->addHelpButton('shortname', 'room_shortname', 'mod_bookit');
-        $mform->addRule(
-            'shortname',
-            get_string('error_room_shortname_too_long', 'mod_bookit', room::SHORTNAME_MAX_LENGTH),
-            'maxlength',
-            room::SHORTNAME_MAX_LENGTH,
-            'client'
-        );
 
         $mform->addElement('text', 'seats', get_string('room_seats', 'mod_bookit'));
         $mform->addRule('seats', get_string('required'), 'required');
@@ -146,11 +140,7 @@ class edit_room_form extends \core\form\persistent {
         $shortname = (string) ($data->shortname ?? '');
         if (\core_text::strlen($shortname) > room::SHORTNAME_MAX_LENGTH) {
             return [
-                'shortname' => get_string(
-                    'error_room_shortname_too_long',
-                    'mod_bookit',
-                    room::SHORTNAME_MAX_LENGTH
-                ),
+                'shortname' => get_string('room_shortname_toolong', 'mod_bookit'),
             ];
         }
         return [];
