@@ -400,7 +400,7 @@ class demo_data_helper {
                 'institutionid' => $institutionid ?: null,
                 'starttime' => $start,
                 'endtime' => $end,
-                'duration' => $end - $start,
+                'duration' => $data['hours'] * (HOURSECS / MINSECS),
                 'roomid' => (int)$rooms[$data['room']],
                 'participantsamount' => 30,
                 'bookingstatus' => $data['status'],

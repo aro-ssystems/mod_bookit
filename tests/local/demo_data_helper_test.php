@@ -320,6 +320,12 @@ final class demo_data_helper_test extends advanced_testcase {
                 $event->name . ' needs a term to appear in request lists'
             );
             $this->assertNotEmpty($event->institutionid, $event->name . ' needs a faculty');
+            // The booking form stores and reads the duration in minutes.
+            $this->assertSame(
+                (int)$event->endtime - (int)$event->starttime,
+                (int)$event->duration * MINSECS,
+                $event->name . ' needs its duration in minutes'
+            );
             $this->assertLessThan($weekstart + 7 * DAYSECS, (int)$event->starttime, $event->name);
             $weekday = (int)(new \DateTimeImmutable('@' . $event->starttime))
                 ->setTimezone(\core_date::get_user_timezone_object())->format('N');
@@ -337,7 +343,7 @@ final class demo_data_helper_test extends advanced_testcase {
             $this->assertTrue($DB->record_exists_select(
                 'bookit_weekplanslot',
                 'weekplanid = ? AND starttime <= ? AND endtime >= ?',
-                [$assignment->weekplanid, $offset, $offset + (int)$event->duration]
+                [$assignment->weekplanid, $offset, (int)$event->endtime - $weekstart]
             ), $event->name . ' lies outside the weekplan slots');
         }
 
