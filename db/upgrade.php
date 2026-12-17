@@ -56,5 +56,17 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026102600, 'bookit');
     }
 
+    if ($oldversion < 2026121703) {
+        // Checklist items can be deactivated. Existing items stay active.
+        $table = new xmldb_table('bookit_checklist_item');
+        $field = new xmldb_field('active', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'state');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2026121703, 'bookit');
+    }
+
     return true;
 }
