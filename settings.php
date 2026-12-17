@@ -24,7 +24,6 @@
 
 use mod_bookit\local\tabs;
 use mod_bookit\local\install_helper;
-use mod_bookit\local\hidden_checkbox_setting;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -57,21 +56,21 @@ if ($hassiteconfig) {
         $tabsoutput,
     ));
 
-
+    // Enable plugin modules "ressources" and "checklist".
     $settings->add(new admin_setting_heading(
         'mod_bookit_optional_parts_heading',
         get_string('optional_plugin_parts_heading', 'mod_bookit'),
         get_string('optional_plugin_parts_desc', 'mod_bookit')
     ));
 
-    $settings->add(new hidden_checkbox_setting(
+    $settings->add(new admin_setting_configcheckbox(
         'mod_bookit/' . install_helper::CONFIG_RESOURCES_ENABLED,
         get_string('optional_resources_enabled', 'mod_bookit'),
         get_string('optional_resources_enabled_desc', 'mod_bookit'),
         0
     ));
 
-    $settings->add(new hidden_checkbox_setting(
+    $settings->add(new admin_setting_configcheckbox(
         'mod_bookit/' . install_helper::CONFIG_CHECKLIST_ENABLED,
         get_string('optional_checklist_enabled', 'mod_bookit'),
         get_string('optional_checklist_enabled_desc', 'mod_bookit'),
@@ -112,6 +111,7 @@ if ($hassiteconfig) {
         0
     ));
 
+    // Install helper settings.
     $installhelperfinished = (int)get_config('mod_bookit', 'installhelperfinished');
     $installhelperstatus = optional_param('installhelperstatus', '', PARAM_ALPHAEXT);
     $rolesimported = optional_param('rolesimported', 0, PARAM_INT);
