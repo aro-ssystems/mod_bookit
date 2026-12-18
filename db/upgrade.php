@@ -56,7 +56,7 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026102600, 'bookit');
     }
 
-    if ($oldversion < 2026121702) {
+    if ($oldversion < 2026121812) {
         // Course categories for exam courses per institution and semester.
         $table = new xmldb_table('bookit_examcourse_map');
         $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
@@ -105,7 +105,7 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
             }
         }
 
-        upgrade_mod_savepoint(true, 2026121702, 'bookit');
+        upgrade_mod_savepoint(true, 2026121812, 'bookit');
     }
 
     return true;
