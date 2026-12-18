@@ -56,7 +56,7 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026102600, 'bookit');
     }
 
-    if ($oldversion < 2026121701) {
+    if ($oldversion < 2026121811) {
         // Note or reason that belongs to the status of a booked resource.
         $table = new xmldb_table('bookit_event_resource');
         $field = new xmldb_field('statusnote', XMLDB_TYPE_TEXT, null, null, null, null, null, 'status');
@@ -78,7 +78,7 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
             }
         }
 
-        upgrade_mod_savepoint(true, 2026121701, 'bookit');
+        upgrade_mod_savepoint(true, 2026121811, 'bookit');
     }
 
     return true;
