@@ -56,7 +56,7 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026102600, 'bookit');
     }
 
-    if ($oldversion < 2026121700) {
+    if ($oldversion < 2026121810) {
         // Give the room created by the installation the shortname a new installation uses.
         // Rooms that were renamed, already have a shortname or would collide stay untouched.
         $defaultrooms = $DB->get_records_select(
@@ -73,7 +73,7 @@ function xmldb_bookit_upgrade(int $oldversion): bool {
             }
         }
 
-        upgrade_mod_savepoint(true, 2026121700, 'bookit');
+        upgrade_mod_savepoint(true, 2026121810, 'bookit');
     }
 
     return true;
