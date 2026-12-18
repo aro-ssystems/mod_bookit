@@ -127,6 +127,25 @@ class edit_room_form extends \core\form\persistent {
         $this->add_action_buttons();
     }
 
+    /**
+     * Reject a shortname longer than the stored character limit.
+     *
+     * @param \stdClass $data Submitted data.
+     * @param array $files Uploaded files.
+     * @param array $errors Errors already found.
+     * @return array
+     */
+    #[\Override]
+    protected function extra_validation($data, $files, array &$errors) {
+        $shortname = (string) ($data->shortname ?? '');
+        if (\core_text::strlen($shortname) > room::SHORTNAME_MAX_LENGTH) {
+            return [
+                'shortname' => get_string('room_shortname_toolong', 'mod_bookit'),
+            ];
+        }
+        return [];
+    }
+
     #[\Override]
     protected function get_default_data() {
         $data = parent::get_default_data();
